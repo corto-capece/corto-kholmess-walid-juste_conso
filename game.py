@@ -63,3 +63,75 @@ def compare(proposition_player, proposition_ai, real_value):
         return "ai"
     else:
         return "draw"
+
+
+def play_game(modele, test, nb_rounds=5):
+    cars = test.sample(nb_rounds)
+    score_player = 0
+    score_ai = 0
+    errors_player = []
+    errors_ai = []
+
+    # Affichage des infos de la voiture et demande d'une estimation à l'utilisateur
+
+    for row_number, (_, car) in enumerate(cars.iterrows(), start=1):
+        print(
+            f"""
+...
+Manche {row_number} : {car["car_name"].title()} ({car["model_year"]})
+{round(car["weight"] * 1000, 2)} kg, {car["horsepower"]} ch, {car["cylinders"]} cylindres
+        """.strip()
+        )
+
+        proposition_player = None
+        while proposition_player is None:
+            proposition_player = read_propositions(
+                input("Votre estimation (L/100km) : ")
+            )
+
+        # Calcul de la prédiction de l'IA
+
+        proposition_ai = modele.predict(
+            pd.DataFrame([car[VARIABLES]], columns=VARIABLES)
+        )[0]
+
+        # Comparaison des résultats, mise à jour des scores et des listes d'écarts
+
+        real_value = car[TARGET]
+        errors_player.append(abs(proposition_player - real_value))
+        errors_ai.append(abs(proposition_ai - real_value))
+
+        result = compare(proposition_player, proposition_ai, real_value)
+        if result == "player":
+            score_player += 1
+        elif result == "ai":
+            score_ai += 1
+
+        # Affichage du résultat
+
+        print(
+            f"""
+Vraie consommation : {real_value:.2f} L/100km
+Vous : {proposition_player:.2f} L/100km
+IA : {proposition_ai:.2f} L/100km
+-> gagnant : {result}
+Score : Vous {score_player} - {score_ai} IA
+        """.strip()
+        )
+
+        # Affichage de l'erreur moyenne de chaque joueur
+
+    print(
+        f"""
+...
+Partie terminée !
+Score final : Vous {score_player} - {score_ai} IA
+Votre erreur moyenne : {round(sum(errors_player) / len(errors_player), 2)} L/100km
+Erreur moyenne de l'IA : {round(sum(errors_ai) / len(errors_ai), 2)} L/100km
+    """.strip()
+    )
+
+
+if __name__ == "__main__":
+    modele, test = train_ai()
+    play_game(modele, test)
